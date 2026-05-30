@@ -517,7 +517,8 @@ const menuButton = document.querySelector('[aria-label="打开菜单"]');
 const alertButton = document.querySelector('[aria-label="通知"]');
 const languageTrigger = document.querySelector("[data-language-trigger]");
 const currentLanguage = document.querySelector(".current-language");
-const API_BASE = new URLSearchParams(location.search).get("api") || window.ATM_API_BASE || (window.localStorage ? localStorage.getItem("ATM_API_BASE") : "") || "";
+const DEFAULT_API_BASE = "https://ai-trading-masters-api.onrender.com";
+const API_BASE = new URLSearchParams(location.search).get("api") || window.ATM_API_BASE || (window.localStorage ? localStorage.getItem("ATM_API_BASE") : "") || DEFAULT_API_BASE;
 
 function directionFromApi(value) {
   if (value === "short") return "做空";

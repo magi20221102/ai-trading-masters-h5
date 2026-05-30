@@ -1,6 +1,6 @@
 const state = {
   view: "overview",
-  apiBase: new URLSearchParams(location.search).get("api") || localStorage.getItem("ATM_ADMIN_API_BASE") || "http://127.0.0.1:8787",
+  apiBase: new URLSearchParams(location.search).get("api") || localStorage.getItem("ATM_ADMIN_API_BASE") || "https://ai-trading-masters-api.onrender.com",
   adminToken: localStorage.getItem("ATM_ADMIN_TOKEN") || "",
   overview: null,
   bootstrap: null,
