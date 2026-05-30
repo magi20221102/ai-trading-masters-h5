@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070a0f">
+  <meta name="description" content="AI虚拟交易大师是一个面向加密货币合约交易者的多策略行情分析与策略研究 H5 终端，提供虚拟大师策略、历史战绩、风险提示和多语言体验。">
+  <meta name="robots" content="index,follow">
+  <meta property="og:title" content="AI虚拟交易大师">
+  <meta property="og:description" content="多策略虚拟交易大师，辅助分析合约行情、策略逻辑与风险边界。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/public/social-preview.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/public/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/public/icon.svg">
+  <title>AI虚拟交易大师 | 合约策略情报终端</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <button class="icon-button" type="button" aria-label="打开菜单">☰</button>
+      <div>
+        <p class="eyebrow">AI虚拟交易大师</p>
+        <h1 id="view-title">策略大厅</h1>
+      </div>
+      <div class="header-actions">
+        <button class="language-trigger" type="button" data-language-trigger aria-label="切换语言">
+          <span class="current-language">中</span>
+        </button>
+        <button class="icon-button" type="button" aria-label="通知">⌁</button>
+      </div>
+    </header>
+
+    <main id="app" class="app-main" aria-live="polite">
+      <section data-view="home"></section>
+      <section data-view="market"></section>
+      <section data-view="strategy"></section>
+      <section data-view="ranking"></section>
+      <section data-view="history"></section>
+      <section data-view="preferences"></section>
+      <section data-view="membership"></section>
+      <section data-view="rules"></section>
+      <p class="risk-copy">风险提示：本产品仅用于行情分析和策略研究，不构成投资建议，不承诺收益。</p>
+    </main>
+
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-item active" data-target="home" type="button"><span>⌂</span><b>大厅</b></button>
+      <button class="nav-item" data-target="market" type="button"><span>▥</span><b>币种</b></button>
+      <button class="nav-item" data-target="ranking" type="button"><span>↗</span><b>榜单</b></button>
+      <button class="nav-item" data-target="history" type="button"><span>◷</span><b>历史</b></button>
+      <button class="nav-item" data-target="preferences" type="button"><span>○</span><b>我的</b></button>
+    </nav>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

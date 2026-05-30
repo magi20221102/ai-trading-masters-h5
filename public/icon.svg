@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI虚拟交易大师">
+  <rect width="512" height="512" rx="112" fill="#070a0f"/>
+  <path d="M112 332 190 210l58 72 78-116 74 166" fill="none" stroke="#55f0a0" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#66d4ff" stroke-width="16" opacity=".28"/>
+  <circle cx="256" cy="256" r="58" fill="#55f0a0" opacity=".95"/>
+  <path d="M256 70v72M256 370v72M70 256h72M370 256h72" stroke="#f4bd58" stroke-width="18" stroke-linecap="round" opacity=".8"/>
+</svg>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>后台管理 | AI虚拟交易大师</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span>ATM</span>
+        <div>
+          <b>后台管理</b>
+          <small>AI虚拟交易大师</small>
+        </div>
+      </div>
+      <nav>
+        <button class="active" data-admin-view="overview" type="button">总览</button>
+        <button data-admin-view="strategies" type="button">策略管理</button>
+        <button data-admin-view="markets" type="button">行情配置</button>
+        <button data-admin-view="masters" type="button">大师管理</button>
+        <button data-admin-view="monitoring" type="button">监控策略</button>
+        <button data-admin-view="sources" type="button">数据源</button>
+        <button data-admin-view="jobs" type="button">任务队列</button>
+        <button data-admin-view="runs" type="button">扫描记录</button>
+        <button data-admin-view="ai" type="button">AI任务</button>
+        <button data-admin-view="history" type="button">历史战绩</button>
+        <button data-admin-view="audit" type="button">审计日志</button>
+      </nav>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-header">
+        <div>
+          <p>Admin Console</p>
+          <h1 id="admin-title">总览</h1>
+        </div>
+        <div class="api-config">
+          <input id="api-base" placeholder="API Base，例如 http://127.0.0.1:8787">
+          <input id="admin-token" placeholder="Admin Token" type="password" autocomplete="current-password">
+          <button id="save-api" type="button">连接</button>
+        </div>
+      </header>
+
+      <section id="admin-app" class="admin-content" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <script src="admin.js" defer></script>
+</body>
+</html>

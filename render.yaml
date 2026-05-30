@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: ai-trading-masters-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: atm-sqlite
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ATM_HOST
+        value: 0.0.0.0
+      - key: ATM_DB_PATH
+        value: /data/atm.sqlite3
+      - key: ATM_ADMIN_TOKEN
+        generateValue: true
+      - key: ATM_ALLOWED_ORIGINS
+        value: https://your-cloudflare-pages-domain.pages.dev
+      - key: ATM_DATA_MODE
+        value: fallback
+      - key: ATM_SCHEDULER
+        value: "1"
+      - key: ATM_SCAN_TICK_SEC
+        value: "30"
+      - key: ATM_AI_PROVIDER
+        value: rule_engine

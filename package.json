@@ -1,0 +1,26 @@
+{
+  "name": "ai-trading-masters-h5",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-ready static H5 for an AI virtual trading masters strategy intelligence terminal.",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 4173",
+    "test": "node prototype.test.mjs && node --check app.js",
+    "build": "node scripts/build.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "preview": "python3 -m http.server 4174 --directory dist",
+    "backend": "python3 -m backend.app",
+    "test:backend": "python3 -m unittest tests/test_backend.py",
+    "check:backend": "node scripts/check-backend.mjs",
+    "release": "npm run test && npm run test:backend && npm run check:backend && npm run build && npm run check:dist"
+  },
+  "keywords": [
+    "h5",
+    "crypto",
+    "trading",
+    "strategy",
+    "pwa"
+  ],
+  "license": "UNLICENSED"
+}

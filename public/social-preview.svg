@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#0f1b28"/>
+      <stop offset=".55" stop-color="#070a0f"/>
+      <stop offset="1" stop-color="#14261f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="72" y="72" width="1056" height="486" rx="32" fill="#101923" stroke="#2a384d"/>
+  <text x="120" y="178" fill="#66d4ff" font-family="Arial, sans-serif" font-size="28" font-weight="700">AI STRATEGY INTELLIGENCE</text>
+  <text x="120" y="272" fill="#f5f8fc" font-family="Arial, sans-serif" font-size="72" font-weight="800">AI虚拟交易大师</text>
+  <text x="120" y="338" fill="#9aa8ba" font-family="Arial, sans-serif" font-size="32">多策略合约行情分析与风险研究终端</text>
+  <circle cx="940" cy="292" r="112" fill="none" stroke="#66d4ff" stroke-width="10" opacity=".35"/>
+  <circle cx="940" cy="292" r="62" fill="none" stroke="#55f0a0" stroke-width="8" opacity=".55"/>
+  <circle cx="940" cy="292" r="24" fill="#55f0a0"/>
+  <text x="120" y="456" fill="#55f0a0" font-family="Arial, sans-serif" font-size="42" font-weight="800">Command Center · Master Algorithms · Multilingual</text>
+</svg>

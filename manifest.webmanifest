@@ -1,0 +1,19 @@
+{
+  "name": "AI虚拟交易大师",
+  "short_name": "AI策略大师",
+  "description": "多策略虚拟交易大师合约行情分析与策略研究终端。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070a0f",
+  "theme_color": "#070a0f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/public/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
