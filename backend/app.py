@@ -416,6 +416,7 @@ class TradingMastersApp:
                 )
             for source_id, name in [
                 ("binance_futures", "Binance Futures"),
+                ("coinbase_spot", "Coinbase Spot"),
                 ("coingecko", "CoinGecko fallback"),
                 ("onchain", "On-chain events"),
             ]:
@@ -446,6 +447,13 @@ class TradingMastersApp:
             "ETH/USDT": "ethereum",
             "SOL/USDT": "solana",
             "BNB/USDT": "binancecoin",
+        }.get(symbol)
+
+    def coinbase_product(self, symbol: str) -> Optional[str]:
+        return {
+            "BTC/USDT": "BTC-USD",
+            "ETH/USDT": "ETH-USD",
+            "SOL/USDT": "SOL-USD",
         }.get(symbol)
 
     def http_json(self, url: str, timeout: float = 4.0) -> Any:
@@ -491,6 +499,33 @@ class TradingMastersApp:
                 return snapshot
             except Exception as exc:
                 self.update_source_status("binance_futures", "degraded", now_ms() - started, str(exc))
+                coinbase_started = now_ms()
+                try:
+                    product = self.coinbase_product(symbol)
+                    if not product:
+                        raise ValueError(f"Unsupported Coinbase symbol: {symbol}")
+                    endpoint = os.environ.get("ATM_COINBASE_BASE_URL", "https://api.exchange.coinbase.com")
+                    ticker = self.http_json(f"{endpoint}/products/{product}/ticker")
+                    stats = self.http_json(f"{endpoint}/products/{product}/stats")
+                    price = float(ticker["price"])
+                    open_price = float(stats.get("open") or price)
+                    change_pct = ((price - open_price) / open_price * 100) if open_price else 0
+                    snapshot = {
+                        "id": str(uuid.uuid4()),
+                        "symbol": symbol,
+                        "source": "coinbase_spot",
+                        "price": price,
+                        "change_pct": change_pct,
+                        "volume": float(stats.get("volume") or ticker.get("volume") or 0),
+                        "high": float(stats.get("high") or price),
+                        "low": float(stats.get("low") or price),
+                        "payload": {"ticker": ticker, "stats": stats},
+                        "created_at": now_ms(),
+                    }
+                    self.update_source_status("coinbase_spot", "online", now_ms() - coinbase_started)
+                    return snapshot
+                except Exception as coinbase_exc:
+                    self.update_source_status("coinbase_spot", "degraded", now_ms() - coinbase_started, str(coinbase_exc))
                 coingecko_started = now_ms()
                 try:
                     coin_id = self.coingecko_id(symbol)

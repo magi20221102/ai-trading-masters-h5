@@ -341,6 +341,34 @@ class BackendContractTest(unittest.TestCase):
         self.assertEqual(snapshot["price"], 73744.0)
         self.assertEqual(snapshot["change_pct"], 0.838)
 
+    def test_live_market_snapshot_uses_coinbase_when_binance_and_coingecko_fail(self):
+        old_mode = os.environ.get("ATM_DATA_MODE")
+        os.environ["ATM_DATA_MODE"] = "live"
+
+        def fake_http_json(url):
+            if "fapi.binance.com" in url:
+                raise RuntimeError("HTTP Error 451")
+            if "api.coingecko.com" in url:
+                raise RuntimeError("HTTP Error 429")
+            if "api.exchange.coinbase.com/products/BTC-USD/ticker" in url:
+                return {"price": "73700.02", "volume": "8084.18"}
+            if "api.exchange.coinbase.com/products/BTC-USD/stats" in url:
+                return {"open": "73023.84", "high": "74224.84", "low": "72364.13", "volume": "8084.91"}
+            raise AssertionError(url)
+
+        self.app.http_json = fake_http_json
+        try:
+            snapshot = self.app.fetch_market_snapshot("BTC/USDT")
+        finally:
+            if old_mode is None:
+                os.environ.pop("ATM_DATA_MODE", None)
+            else:
+                os.environ["ATM_DATA_MODE"] = old_mode
+
+        self.assertEqual(snapshot["source"], "coinbase_spot")
+        self.assertEqual(snapshot["price"], 73700.02)
+        self.assertAlmostEqual(snapshot["change_pct"], 0.926, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()
