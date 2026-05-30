@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.request import Request, urlopen
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, urlencode, unquote, urlparse
 
 
 JsonDict = Dict[str, Any]
@@ -440,6 +440,14 @@ class TradingMastersApp:
     def public_symbol(self, symbol: str) -> str:
         return symbol.replace("/", "")
 
+    def coingecko_id(self, symbol: str) -> Optional[str]:
+        return {
+            "BTC/USDT": "bitcoin",
+            "ETH/USDT": "ethereum",
+            "SOL/USDT": "solana",
+            "BNB/USDT": "binancecoin",
+        }.get(symbol)
+
     def http_json(self, url: str, timeout: float = 4.0) -> Any:
         request = Request(url, headers={"User-Agent": "AI-Trading-Masters/1.0"})
         with urlopen(request, timeout=timeout) as response:
@@ -483,6 +491,38 @@ class TradingMastersApp:
                 return snapshot
             except Exception as exc:
                 self.update_source_status("binance_futures", "degraded", now_ms() - started, str(exc))
+                coingecko_started = now_ms()
+                try:
+                    coin_id = self.coingecko_id(symbol)
+                    if not coin_id:
+                        raise ValueError(f"Unsupported CoinGecko symbol: {symbol}")
+                    endpoint = os.environ.get("ATM_COINGECKO_BASE_URL", "https://api.coingecko.com")
+                    query = urlencode({
+                        "ids": coin_id,
+                        "vs_currencies": "usd",
+                        "include_24hr_change": "true",
+                        "include_24hr_vol": "true",
+                    })
+                    data = self.http_json(f"{endpoint}/api/v3/simple/price?{query}")
+                    coin = data[coin_id]
+                    price = float(coin["usd"])
+                    change_pct = float(coin.get("usd_24h_change") or 0)
+                    snapshot = {
+                        "id": str(uuid.uuid4()),
+                        "symbol": symbol,
+                        "source": "coingecko",
+                        "price": price,
+                        "change_pct": change_pct,
+                        "volume": float(coin.get("usd_24h_vol") or 0),
+                        "high": price * (1 + max(change_pct, 0) / 100),
+                        "low": price * (1 + min(change_pct, 0) / 100),
+                        "payload": coin,
+                        "created_at": now_ms(),
+                    }
+                    self.update_source_status("coingecko", "online", now_ms() - coingecko_started)
+                    return snapshot
+                except Exception as fallback_exc:
+                    self.update_source_status("coingecko", "degraded", now_ms() - coingecko_started, str(fallback_exc))
         base = {"BTC/USDT": 69001, "ETH/USDT": 3742, "SOL/USDT": 176.8, "BNB/USDT": 612.4}.get(symbol, 100.0)
         change = {"BTC/USDT": 3.1, "ETH/USDT": 0.84, "SOL/USDT": -1.12, "BNB/USDT": 0.42}.get(symbol, 0.5)
         return {

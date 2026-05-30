@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -309,6 +310,36 @@ class BackendContractTest(unittest.TestCase):
         eth = next(item for item in data["markets"] if item["symbol"] == "ETH/USDT")
         self.assertEqual(btc["price"], "73,744")
         self.assertEqual(eth["price"], "2,020")
+
+    def test_live_market_snapshot_falls_back_to_coingecko_when_binance_is_blocked(self):
+        old_mode = os.environ.get("ATM_DATA_MODE")
+        os.environ["ATM_DATA_MODE"] = "live"
+
+        def fake_http_json(url):
+            if "fapi.binance.com" in url:
+                raise RuntimeError("HTTP Error 451")
+            if "api.coingecko.com" in url:
+                return {
+                    "bitcoin": {
+                        "usd": 73744.0,
+                        "usd_24h_change": 0.838,
+                        "usd_24h_vol": 9348783515.46,
+                    }
+                }
+            raise AssertionError(url)
+
+        self.app.http_json = fake_http_json
+        try:
+            snapshot = self.app.fetch_market_snapshot("BTC/USDT")
+        finally:
+            if old_mode is None:
+                os.environ.pop("ATM_DATA_MODE", None)
+            else:
+                os.environ["ATM_DATA_MODE"] = old_mode
+
+        self.assertEqual(snapshot["source"], "coingecko")
+        self.assertEqual(snapshot["price"], 73744.0)
+        self.assertEqual(snapshot["change_pct"], 0.838)
 
 
 if __name__ == "__main__":
