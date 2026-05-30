@@ -17,9 +17,9 @@ services:
       - key: ATM_ADMIN_TOKEN
         generateValue: true
       - key: ATM_ALLOWED_ORIGINS
-        value: https://your-cloudflare-pages-domain.pages.dev
+        value: https://ai-trading-masters-h5.pages.dev
       - key: ATM_DATA_MODE
-        value: fallback
+        value: live
       - key: ATM_SCHEDULER
         value: "1"
       - key: ATM_SCAN_TICK_SEC

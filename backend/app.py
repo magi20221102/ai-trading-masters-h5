@@ -129,6 +129,26 @@ def parse_json(body: Optional[bytes]) -> JsonDict:
     return parsed
 
 
+def format_market_price(price: float) -> str:
+    if price >= 1000:
+        return f"{price:,.2f}".rstrip("0").rstrip(".")
+    return f"{price:.4f}".rstrip("0").rstrip(".")
+
+
+def format_market_change(change_pct: float) -> str:
+    return f"{change_pct:+.2f}%"
+
+
+def market_tag_from_change(change_pct: float) -> str:
+    if change_pct >= 2:
+        return "强势突破"
+    if change_pct > 0:
+        return "趋势回踩"
+    if change_pct <= -2:
+        return "高波动回落"
+    return "低波动整理"
+
+
 @dataclass
 class TradingMastersApp:
     db_path: str
@@ -478,6 +498,44 @@ class TradingMastersApp:
             "created_at": now_ms(),
         }
 
+    def update_market_from_snapshot(self, snapshot: JsonDict) -> JsonDict:
+        symbol = snapshot["symbol"]
+        existing = self.one("SELECT * FROM markets WHERE symbol = ?", (symbol,))
+        if not existing:
+            return {}
+        updated = {
+            "symbol": symbol,
+            "price": format_market_price(float(snapshot["price"])),
+            "change": format_market_change(float(snapshot["change_pct"])),
+            "tag": market_tag_from_change(float(snapshot["change_pct"])),
+            "long_count": existing["long_count"],
+            "short_count": existing["short_count"],
+            "wait_count": existing["wait_count"],
+        }
+        with self.connect() as conn:
+            conn.execute(
+                """
+                UPDATE markets
+                SET price=:price, change=:change, tag=:tag,
+                    long_count=:long_count, short_count=:short_count, wait_count=:wait_count
+                WHERE symbol=:symbol
+                """,
+                updated,
+            )
+        return updated
+
+    def refresh_market_prices(self) -> list:
+        refreshed = []
+        for market in self.rows("SELECT * FROM markets ORDER BY symbol"):
+            try:
+                snapshot = self.fetch_market_snapshot(market["symbol"])
+                self.persist_market_snapshot(snapshot)
+                refreshed.append(self.update_market_from_snapshot(snapshot))
+            except Exception as exc:
+                self.update_source_status("binance_futures", "degraded", 0, str(exc))
+                refreshed.append(market)
+        return self.rows("SELECT * FROM markets ORDER BY symbol")
+
     def fetch_funding_snapshot(self, symbol: str) -> JsonDict:
         mode = os.environ.get("ATM_DATA_MODE", "fallback")
         if mode == "live":
@@ -643,15 +701,16 @@ class TradingMastersApp:
             if method == "GET" and route == "/api/health":
                 return self.response({"status": "ok", "timestamp": now_ms(), "service": "ai-trading-masters-api"})
             if method == "GET" and route == "/api/bootstrap":
+                markets = self.refresh_market_prices()
                 return self.response({
-                    "markets": self.rows("SELECT * FROM markets ORDER BY symbol"),
+                    "markets": markets,
                     "masters": self.master_rows(),
                     "strategies": self.rows("SELECT * FROM strategies ORDER BY created_at DESC"),
                     "history": self.rows("SELECT * FROM history ORDER BY created_at DESC LIMIT 20"),
                     "algorithmRules": self.rules_map(),
                 })
             if method == "GET" and route == "/api/markets":
-                return self.response(self.rows("SELECT * FROM markets ORDER BY symbol"))
+                return self.response(self.refresh_market_prices())
             if method == "GET" and route == "/api/masters":
                 return self.response(self.master_rows())
             if method == "GET" and route.startswith("/api/masters/") and route.endswith("/rules"):
@@ -799,6 +858,7 @@ class TradingMastersApp:
         return logs
 
     def admin_overview(self) -> JsonDict:
+        markets = self.refresh_market_prices()
         totals = {
             "masters": self.one("SELECT COUNT(*) AS count FROM masters")["count"],
             "markets": self.one("SELECT COUNT(*) AS count FROM markets")["count"],
@@ -812,7 +872,7 @@ class TradingMastersApp:
             "statusBreakdown": status_rows,
             "topMasters": self.master_rows("SELECT * FROM masters ORDER BY score DESC LIMIT 6"),
             "recentStrategies": self.rows("SELECT * FROM strategies ORDER BY updated_at DESC LIMIT 10"),
-            "markets": self.rows("SELECT * FROM markets ORDER BY symbol"),
+            "markets": markets,
         }
 
     def admin_master_monitoring(self) -> list:
@@ -894,8 +954,8 @@ class TradingMastersApp:
                     INSERT INTO liquidation_events (id,symbol,source,side,quantity,price,payload,created_at)
                     VALUES (:id,:symbol,:source,:side,:quantity,:price,:payload,:created_at)
                     """,
-                    event,
-                )
+                event,
+            )
             for event in onchain:
                 event = dict(event)
                 event["payload"] = json.dumps(event["payload"], ensure_ascii=False)
@@ -906,6 +966,18 @@ class TradingMastersApp:
                     """,
                     event,
                 )
+
+    def persist_market_snapshot(self, market: JsonDict) -> None:
+        row = dict(market)
+        row["payload"] = json.dumps(row["payload"], ensure_ascii=False)
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO market_snapshots (id,symbol,source,price,change_pct,volume,high,low,payload,created_at)
+                VALUES (:id,:symbol,:source,:price,:change_pct,:volume,:high,:low,:payload,:created_at)
+                """,
+                row,
+            )
 
     def enqueue_scan_job(self, master_id: str, symbol: str, reason: str) -> JsonDict:
         row = {
@@ -1025,6 +1097,7 @@ class TradingMastersApp:
                 "onchain": self.fetch_onchain_events(job["symbol"], market["price"]),
             }
             self.persist_scan_snapshots(snapshots)
+            self.update_market_from_snapshot(market)
             analysis = self.analyze_scan(master, snapshots)
             strategy_id = self.create_strategy_from_scan(master, job["symbol"], analysis)
             run = {

@@ -264,6 +264,52 @@ class BackendContractTest(unittest.TestCase):
         self.assertEqual(tasks[0]["provider"], "rule_engine")
         self.assertEqual(tasks[0]["status"], "completed")
 
+    def test_manual_scan_updates_market_monitor_price(self):
+        status, _, body = self.request("POST", "/api/admin/scan-now", {
+            "masterId": "volume",
+            "symbol": "BTC/USDT",
+            "reason": "price-sync-test",
+        })
+        self.assertEqual(status, 201)
+        scan = json.loads(body)
+        snapshot_price = scan["snapshots"]["market"]["price"]
+
+        status, _, body = self.request("GET", "/api/markets")
+        self.assertEqual(status, 200)
+        markets = json.loads(body)
+        btc = next(item for item in markets if item["symbol"] == "BTC/USDT")
+        self.assertEqual(float(btc["price"].replace(",", "")), snapshot_price)
+
+    def test_bootstrap_refreshes_market_prices_from_snapshots(self):
+        def fake_snapshot(symbol):
+            price_map = {
+                "BTC/USDT": 73744.0,
+                "ETH/USDT": 2020.0,
+                "SOL/USDT": 179.25,
+                "BNB/USDT": 695.5,
+            }
+            return {
+                "id": f"snapshot-{symbol}",
+                "symbol": symbol,
+                "source": "test_market",
+                "price": price_map[symbol],
+                "change_pct": 1.25,
+                "volume": 1000.0,
+                "high": price_map[symbol] * 1.01,
+                "low": price_map[symbol] * 0.99,
+                "payload": {"test": True},
+                "created_at": 123456789,
+            }
+
+        self.app.fetch_market_snapshot = fake_snapshot
+        status, _, body = self.request("GET", "/api/bootstrap")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        btc = next(item for item in data["markets"] if item["symbol"] == "BTC/USDT")
+        eth = next(item for item in data["markets"] if item["symbol"] == "ETH/USDT")
+        self.assertEqual(btc["price"], "73,744")
+        self.assertEqual(eth["price"], "2,020")
+
 
 if __name__ == "__main__":
     unittest.main()
