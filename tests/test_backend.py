@@ -166,11 +166,19 @@ class BackendContractTest(unittest.TestCase):
         self.assertGreaterEqual(len(bootstrap["masters"]), 10)
         for master in bootstrap["masters"]:
             self.assertIn(master["id"], bootstrap["algorithmRules"])
+            self.assertIn("advisorName", master)
+            self.assertIn("displayName", master)
+            self.assertIn("logicProfile", master)
+            self.assertIn("performance", master)
+            self.assertIn("logicWinRate", master["performance"])
             self.assertIn("scan_interval_sec", master)
             self.assertIn("scan_timeframes", master)
             self.assertIn("trigger_events", master)
             self.assertIn("monitored_symbols", master)
             self.assertIn("enabled", master)
+        pullback = next(master for master in bootstrap["masters"] if master["id"] == "pullback")
+        self.assertEqual(pullback["advisorName"], "林澈")
+        self.assertIn("回调低吸派", pullback["displayName"])
 
         status, _, body = self.request("GET", "/api/admin/monitoring/masters")
         self.assertEqual(status, 200)
@@ -182,6 +190,8 @@ class BackendContractTest(unittest.TestCase):
         create_payload = {
             "id": "custom_sentiment",
             "name": "情绪反转派",
+            "advisorName": "秦问夏",
+            "logicProfile": "借鉴顶级反转交易者的极端情绪识别框架，只在一致预期衰竭后行动。",
             "type": "event",
             "fit": "极端情绪反转",
             "win": 59,
@@ -210,6 +220,8 @@ class BackendContractTest(unittest.TestCase):
         self.assertEqual(status, 201)
         created = json.loads(body)
         self.assertEqual(created["id"], "custom_sentiment")
+        self.assertEqual(created["advisorName"], "秦问夏")
+        self.assertIn("极端情绪", created["logicProfile"])
         self.assertEqual(created["scan_timeframes"], ["5m", "15m", "1h"])
 
         status, _, body = self.request("PATCH", "/api/admin/masters/custom_sentiment/status", {"enabled": False})
@@ -220,6 +232,55 @@ class BackendContractTest(unittest.TestCase):
         status, _, body = self.request("GET", "/api/masters/custom_sentiment/rules")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["regime"], "极端一致预期后的反向修复")
+
+    def test_master_performance_tracks_logic_win_rate_from_strategy_history(self):
+        status, _, body = self.request("POST", "/api/strategies", {
+            "symbol": "BTC/USDT",
+            "masterId": "volume",
+            "direction": "long",
+            "timeframe": "5m",
+            "entry": "73700-73800",
+            "takeProfit": "74200",
+            "stopLoss": "73400",
+            "confidence": 70,
+            "risk": "medium",
+            "reason": "volume confirmation",
+        })
+        self.assertEqual(status, 201)
+        winner = json.loads(body)
+        status, _, _ = self.request("PATCH", f"/api/strategies/{winner['id']}/status", {
+            "status": "take_profit",
+            "result": "+0.8%",
+        })
+        self.assertEqual(status, 200)
+
+        status, _, body = self.request("POST", "/api/strategies", {
+            "symbol": "ETH/USDT",
+            "masterId": "volume",
+            "direction": "short",
+            "timeframe": "5m",
+            "entry": "2010-2020",
+            "takeProfit": "1980",
+            "stopLoss": "2035",
+            "confidence": 66,
+            "risk": "medium",
+            "reason": "failed breakout",
+        })
+        self.assertEqual(status, 201)
+        loser = json.loads(body)
+        status, _, _ = self.request("PATCH", f"/api/strategies/{loser['id']}/status", {
+            "status": "stop_loss",
+            "result": "-0.4%",
+        })
+        self.assertEqual(status, 200)
+
+        status, _, body = self.request("GET", "/api/rankings?window=7d")
+        self.assertEqual(status, 200)
+        volume = next(master for master in json.loads(body) if master["id"] == "volume")
+        self.assertEqual(volume["performance"]["winCount"], 1)
+        self.assertEqual(volume["performance"]["lossCount"], 1)
+        self.assertEqual(volume["performance"]["completedStrategies"], 2)
+        self.assertEqual(volume["performance"]["logicWinRate"], 50.0)
 
     def test_real_data_queue_and_manual_scan_flow(self):
         status, _, body = self.request("GET", "/api/admin/data-sources")

@@ -30,6 +30,49 @@ MASTERS = [
     {"id": "onchain", "name": "链上事件派", "type": "event", "fit": "链上异动", "win": 57, "payoff": 1.75, "drawdown": 8.6, "score": 71, "risk": "balanced", "enabled": 1, "scan_interval_sec": 1800, "scan_timeframes": ["1h", "4h", "1d"], "trigger_events": ["exchange_inflow", "whale_transfer"], "monitored_symbols": ["BTC/USDT", "ETH/USDT"], "version": "v1.0.0"},
 ]
 
+MASTER_ADVISORS = {
+    "pullback": {
+        "advisor_name": "林澈",
+        "logic_profile": "吸收顶级趋势交易者的回撤入场思想，只在主趋势未破坏时等待第一次高质量回踩。",
+    },
+    "volume": {
+        "advisor_name": "周衍",
+        "logic_profile": "借鉴量价与供需分析框架，要求价格突破、成交量扩张、回踩确认三者共振。",
+    },
+    "trend": {
+        "advisor_name": "许峥",
+        "logic_profile": "采用通道突破和ATR风控思想，接受小亏损，专注捕捉少数强趋势段。",
+    },
+    "funding": {
+        "advisor_name": "沈砚",
+        "logic_profile": "以资金费率和持仓量识别拥挤交易，重点寻找多空一致后的反向风险。",
+    },
+    "liquidation": {
+        "advisor_name": "顾临",
+        "logic_profile": "围绕清算热区、插针和快速收回构建短线反应系统，只在流动性扫单后行动。",
+    },
+    "risk": {
+        "advisor_name": "程守一",
+        "logic_profile": "先计算最坏亏损，再评估收益空间；盈亏比、仓位和失效条件不合格则放弃。",
+    },
+    "range": {
+        "advisor_name": "陆衡",
+        "logic_profile": "用均值回归和区间边界思想处理震荡行情，只在箱体上下沿寻找不对称机会。",
+    },
+    "multi_timeframe": {
+        "advisor_name": "韩知远",
+        "logic_profile": "以大周期定方向、小周期找触发为核心，要求趋势、结构和动能在多个周期共振。",
+    },
+    "sentiment": {
+        "advisor_name": "江野",
+        "logic_profile": "观察多空比、情绪极值和价格衰竭，等待一致预期失败后的反转确认。",
+    },
+    "onchain": {
+        "advisor_name": "孟观澜",
+        "logic_profile": "结合交易所流入、巨鲸转账和稳定币流向，判断链上资金是否支持价格结构。",
+    },
+}
+
 MARKETS = [
     {"symbol": "BTC/USDT", "price": "68,420", "change": "+2.31%", "tag": "趋势回踩", "long_count": 7, "short_count": 2, "wait_count": 3},
     {"symbol": "ETH/USDT", "price": "3,742", "change": "+0.84%", "tag": "箱体上沿", "long_count": 3, "short_count": 2, "wait_count": 7},
@@ -177,6 +220,8 @@ class TradingMastersApp:
                 CREATE TABLE IF NOT EXISTS masters (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL,
+                    advisor_name TEXT NOT NULL DEFAULT '',
+                    logic_profile TEXT NOT NULL DEFAULT '',
                     type TEXT NOT NULL,
                     fit TEXT NOT NULL,
                     win REAL NOT NULL,
@@ -353,6 +398,8 @@ class TradingMastersApp:
             )
             existing_columns = {row[1] for row in conn.execute("PRAGMA table_info(masters)").fetchall()}
             migrations = {
+                "advisor_name": "ALTER TABLE masters ADD COLUMN advisor_name TEXT NOT NULL DEFAULT ''",
+                "logic_profile": "ALTER TABLE masters ADD COLUMN logic_profile TEXT NOT NULL DEFAULT ''",
                 "enabled": "ALTER TABLE masters ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1",
                 "scan_interval_sec": "ALTER TABLE masters ADD COLUMN scan_interval_sec INTEGER NOT NULL DEFAULT 900",
                 "scan_timeframes": "ALTER TABLE masters ADD COLUMN scan_timeframes TEXT NOT NULL DEFAULT '[]'",
@@ -372,9 +419,11 @@ class TradingMastersApp:
                 conn.execute(
                     """
                     INSERT INTO masters
-                    (id,name,type,fit,win,payoff,drawdown,score,risk,enabled,scan_interval_sec,scan_timeframes,trigger_events,monitored_symbols,version,updated_at)
-                    VALUES (:id,:name,:type,:fit,:win,:payoff,:drawdown,:score,:risk,:enabled,:scan_interval_sec,:scan_timeframes,:trigger_events,:monitored_symbols,:version,:updated_at)
+                    (id,name,advisor_name,logic_profile,type,fit,win,payoff,drawdown,score,risk,enabled,scan_interval_sec,scan_timeframes,trigger_events,monitored_symbols,version,updated_at)
+                    VALUES (:id,:name,:advisor_name,:logic_profile,:type,:fit,:win,:payoff,:drawdown,:score,:risk,:enabled,:scan_interval_sec,:scan_timeframes,:trigger_events,:monitored_symbols,:version,:updated_at)
                     ON CONFLICT(id) DO UPDATE SET
+                    advisor_name=CASE WHEN masters.advisor_name = '' THEN excluded.advisor_name ELSE masters.advisor_name END,
+                    logic_profile=CASE WHEN masters.logic_profile = '' THEN excluded.logic_profile ELSE masters.logic_profile END,
                     enabled=COALESCE(masters.enabled, excluded.enabled),
                     scan_interval_sec=CASE WHEN masters.scan_interval_sec = 900 THEN excluded.scan_interval_sec ELSE masters.scan_interval_sec END,
                     scan_timeframes=CASE WHEN masters.scan_timeframes = '[]' THEN excluded.scan_timeframes ELSE masters.scan_timeframes END,
@@ -705,9 +754,13 @@ class TradingMastersApp:
         return []
 
     def prepare_master_row(self, payload: JsonDict) -> JsonDict:
+        master_id = str(payload["id"]).strip()
+        advisor_defaults = MASTER_ADVISORS.get(master_id, {})
         return {
-            "id": str(payload["id"]).strip(),
+            "id": master_id,
             "name": str(payload["name"]).strip(),
+            "advisor_name": str(payload.get("advisor_name", payload.get("advisorName", advisor_defaults.get("advisor_name", payload.get("name", master_id))))).strip(),
+            "logic_profile": str(payload.get("logic_profile", payload.get("logicProfile", advisor_defaults.get("logic_profile", "")))).strip(),
             "type": str(payload.get("type", "intraday")).strip(),
             "fit": str(payload.get("fit", "")).strip(),
             "win": float(payload.get("win", 0)),
@@ -726,16 +779,48 @@ class TradingMastersApp:
 
     def format_master(self, row: JsonDict) -> JsonDict:
         formatted = dict(row)
+        performance = self.master_performance(formatted["id"], float(formatted.get("win") or 0))
         formatted["enabled"] = bool(formatted.get("enabled"))
         formatted["scan_timeframes"] = self.json_list(formatted.get("scan_timeframes"))
         formatted["trigger_events"] = self.json_list(formatted.get("trigger_events"))
         formatted["monitored_symbols"] = self.json_list(formatted.get("monitored_symbols"))
+        formatted["advisorName"] = formatted.get("advisor_name") or formatted["name"]
+        formatted["logicProfile"] = formatted.get("logic_profile") or ""
+        formatted["displayName"] = f"{formatted['advisorName']} · {formatted['name']}"
+        formatted["performance"] = performance
         formatted["scanIntervalSec"] = formatted["scan_interval_sec"]
         formatted["scanTimeframes"] = formatted["scan_timeframes"]
         formatted["triggerEvents"] = formatted["trigger_events"]
         formatted["monitoredSymbols"] = formatted["monitored_symbols"]
         formatted["updatedAt"] = formatted.get("updated_at")
         return formatted
+
+    def master_performance(self, master_id: str, fallback_win_rate: float = 0) -> JsonDict:
+        strategies = self.rows("SELECT status,result FROM strategies WHERE master_id = ?", (master_id,))
+        total = len(strategies)
+        wins = 0
+        losses = 0
+        pending = 0
+        for strategy in strategies:
+            status = str(strategy.get("status") or "")
+            result = str(strategy.get("result") or "")
+            if status == "take_profit" or result.startswith("+"):
+                wins += 1
+            elif status == "stop_loss" or result.startswith("-"):
+                losses += 1
+            else:
+                pending += 1
+        completed = wins + losses
+        logic_win_rate = round((wins / completed) * 100, 1) if completed else round(fallback_win_rate, 1)
+        return {
+            "totalStrategies": total,
+            "completedStrategies": completed,
+            "pendingStrategies": pending,
+            "winCount": wins,
+            "lossCount": losses,
+            "logicWinRate": logic_win_rate,
+            "sampleReliable": completed >= 10,
+        }
 
     def master_rows(self, query: str = "SELECT * FROM masters ORDER BY score DESC", params: tuple = ()) -> list:
         return [self.format_master(row) for row in self.rows(query, params)]
@@ -1306,8 +1391,8 @@ class TradingMastersApp:
             conn.execute(
                 """
                 INSERT INTO masters
-                (id,name,type,fit,win,payoff,drawdown,score,risk,enabled,scan_interval_sec,scan_timeframes,trigger_events,monitored_symbols,version,updated_at)
-                VALUES (:id,:name,:type,:fit,:win,:payoff,:drawdown,:score,:risk,:enabled,:scan_interval_sec,:scan_timeframes,:trigger_events,:monitored_symbols,:version,:updated_at)
+                (id,name,advisor_name,logic_profile,type,fit,win,payoff,drawdown,score,risk,enabled,scan_interval_sec,scan_timeframes,trigger_events,monitored_symbols,version,updated_at)
+                VALUES (:id,:name,:advisor_name,:logic_profile,:type,:fit,:win,:payoff,:drawdown,:score,:risk,:enabled,:scan_interval_sec,:scan_timeframes,:trigger_events,:monitored_symbols,:version,:updated_at)
                 """,
                 row,
             )
@@ -1356,7 +1441,8 @@ class TradingMastersApp:
             conn.execute(
                 """
                 UPDATE masters
-                SET name=:name, type=:type, fit=:fit, win=:win, payoff=:payoff,
+                SET name=:name, advisor_name=:advisor_name, logic_profile=:logic_profile,
+                    type=:type, fit=:fit, win=:win, payoff=:payoff,
                     drawdown=:drawdown, score=:score, risk=:risk, enabled=:enabled,
                     scan_interval_sec=:scan_interval_sec, scan_timeframes=:scan_timeframes,
                     trigger_events=:trigger_events, monitored_symbols=:monitored_symbols,

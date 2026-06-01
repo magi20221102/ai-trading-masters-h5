@@ -540,7 +540,11 @@ function normalizeBootstrap(data) {
     masters = data.masters.map((item) => ({
       id: item.id,
       name: item.name,
-      short: (item.name || item.id).slice(0, 1),
+      advisorName: item.advisorName || item.advisor_name || item.name,
+      displayName: item.displayName || `${item.advisorName || item.name} · ${item.name}`,
+      logicProfile: item.logicProfile || item.logic_profile || item.fit,
+      performance: item.performance || {},
+      short: (item.advisorName || item.name || item.id).slice(0, 1),
       type: { scalping: "短线", intraday: "日内", swing: "波段", event: "事件" }[item.type] || item.type,
       fit: item.fit,
       win: Number(item.win),
@@ -623,7 +627,8 @@ function t(key) {
 
 function masterName(masterOrId) {
   const id = typeof masterOrId === "string" ? masterOrId : masterOrId.id;
-  return i18n[state.language].masters?.[id] || getMaster(id).name;
+  const master = getMaster(id);
+  return master.displayName || i18n[state.language].masters?.[id] || master.name;
 }
 
 function directionLabel(value) {
@@ -888,9 +893,9 @@ function masterRow(master, index = 0) {
     <button class="master-row intel-card" type="button" data-master="${master.id}">
       <span class="avatar master-medal ${master.color === "green" ? "green-bg" : ""}">${index || master.short}</span>
       <span class="row-main">
-        <b>${masterName(master)}</b>
-        <span>${master.fit} · 胜率 ${master.win}% · 盈亏比 ${master.payoff}</span>
-        <span class="progress"><i style="width:${master.win}%"></i></span>
+        <b>${master.displayName || masterName(master)}</b>
+        <span>${master.fit} · 逻辑胜率 ${master.performance?.logicWinRate ?? master.win}% · 样本 ${master.performance?.completedStrategies ?? 0}/${master.performance?.totalStrategies ?? 0}</span>
+        <span class="progress"><i style="width:${master.performance?.logicWinRate ?? master.win}%"></i></span>
       </span>
       <span class="score green">${master.score}分</span>
     </button>
@@ -1104,9 +1109,9 @@ function renderRanking() {
           <div class="rank-row">
             <span class="avatar">${index + 1}</span>
             <span class="row-main">
-              <b>${master.name}</b>
-              <span>胜率 ${master.win}% · 盈亏比 ${master.payoff} · 回撤 ${master.drawdown}%</span>
-              <span class="progress"><i style="width:${master.win}%"></i></span>
+              <b>${master.displayName || master.name}</b>
+              <span>逻辑胜率 ${master.performance?.logicWinRate ?? master.win}% · 样本 ${master.performance?.completedStrategies ?? 0}/${master.performance?.totalStrategies ?? 0} · 盈亏比 ${master.payoff}</span>
+              <span class="progress"><i style="width:${master.performance?.logicWinRate ?? master.win}%"></i></span>
             </span>
             <span class="score green">${master.score}</span>
           </div>
@@ -1197,12 +1202,12 @@ function renderRules() {
       <section class="signal-hero rules-hero">
         <div class="hero-copy">
           <div class="hero-kicker">MASTER ALGORITHM</div>
-          <h2>${masterName(master)}</h2>
-          <p>${master.note}。该大师会先用规则扫描行情，只有命中自己的交易逻辑后，才调用 AI 生成买卖点、执行策略和解释。</p>
+          <h2>${master.displayName || masterName(master)}</h2>
+          <p>${master.logicProfile || master.note}。该顾问会先用规则扫描行情，只有命中自己的交易逻辑后，才调用 AI 生成买卖点、执行策略和解释。</p>
         </div>
         <div class="radar-card">
           <strong>${master.score}</strong>
-          <small>综合评分</small>
+          <small>综合评分 · 逻辑胜率 ${master.performance?.logicWinRate ?? master.win}%</small>
         </div>
         <div class="source-row">
           ${rules.sources.map((source) => `<span class="source-chip">${source}</span>`).join("")}

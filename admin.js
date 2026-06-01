@@ -171,15 +171,15 @@ function renderMasters() {
         <button class="action-button primary" data-master-new type="button">新增大师</button>
       </div>
       <table class="data-table">
-        <thead><tr><th>大师</th><th>状态</th><th>类型</th><th>适合行情</th><th>胜率</th><th>扫描</th><th>评分</th><th>操作</th></tr></thead>
+        <thead><tr><th>顾问 / 流派</th><th>状态</th><th>类型</th><th>适合行情</th><th>逻辑胜率</th><th>扫描</th><th>评分</th><th>操作</th></tr></thead>
         <tbody>
           ${masters.map((item) => `
             <tr>
-              <td>${item.name}</td>
+              <td><b>${item.displayName || `${item.advisorName || item.name} · ${item.name}`}</b><br><span class="muted">${item.logicProfile || item.fit}</span></td>
               <td>${badge(item.enabled ? "启用" : "停用")}</td>
               <td>${item.type}</td>
               <td>${item.fit}</td>
-              <td>${item.win}%</td>
+              <td>${item.performance?.logicWinRate ?? item.win}% <span class="muted">(${item.performance?.completedStrategies ?? 0}/${item.performance?.totalStrategies ?? 0})</span></td>
               <td>${formatInterval(item.scan_interval_sec)} · ${(item.scan_timeframes || []).join("/")}</td>
               <td>${item.score}</td>
               <td>
@@ -200,6 +200,8 @@ function emptyMaster() {
   return {
     id: "",
     name: "",
+    advisorName: "",
+    logicProfile: "",
     type: "intraday",
     fit: "",
     win: 60,
@@ -248,7 +250,8 @@ function renderMasterForm(master) {
       <div class="section-head"><h2>${master.id ? "编辑大师" : "新增大师"}</h2><span class="muted">保存后前台算法库与监控策略同步更新</span></div>
       <form id="master-form" class="form-grid">
         <label class="field"><span>ID</span><input name="id" value="${master.id || ""}" ${master.id ? "readonly" : ""} required></label>
-        <label class="field"><span>名称</span><input name="name" value="${master.name || ""}" required></label>
+        <label class="field"><span>顾问名</span><input name="advisorName" value="${master.advisorName || master.advisor_name || ""}" placeholder="林澈" required></label>
+        <label class="field"><span>流派名</span><input name="name" value="${master.name || ""}" required></label>
         <label class="field"><span>类型</span><select name="type">
           ${["scalping", "intraday", "swing", "event"].map((type) => `<option value="${type}" ${master.type === type ? "selected" : ""}>${type}</option>`).join("")}
         </select></label>
@@ -266,6 +269,7 @@ function renderMasterForm(master) {
         <label class="field full"><span>扫描周期</span><input name="scanTimeframes" value="${csv(master.scan_timeframes || master.scanTimeframes)}" placeholder="5m, 15m, 1h"></label>
         <label class="field full"><span>触发事件</span><input name="triggerEvents" value="${csv(master.trigger_events || master.triggerEvents)}" placeholder="volume_spike, trend_pullback"></label>
         <label class="field full"><span>监控币种</span><input name="monitoredSymbols" value="${csv(master.monitored_symbols || master.monitoredSymbols)}" placeholder="BTC/USDT, ETH/USDT"></label>
+        <label class="field full"><span>顾问逻辑画像</span><textarea name="logicProfile" rows="4">${master.logicProfile || master.logic_profile || ""}</textarea></label>
         <label class="field full"><span>规则 JSON</span><textarea name="rules" rows="10">${JSON.stringify(rules, null, 2)}</textarea></label>
         <div class="form-actions full">
           <button class="action-button primary" data-master-save type="submit">保存大师</button>
@@ -569,6 +573,8 @@ document.addEventListener("submit", async (event) => {
   const payload = {
     id,
     name: String(form.get("name")).trim(),
+    advisorName: String(form.get("advisorName")).trim(),
+    logicProfile: String(form.get("logicProfile")).trim(),
     type: form.get("type"),
     fit: String(form.get("fit")).trim(),
     risk: form.get("risk"),
